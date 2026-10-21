@@ -1,6 +1,9 @@
 pub enum Type {
+    Bool,
     Int,
-    Void
+    UnsignedInt,
+    Void,
+    Float
 }
 
 pub struct TranslationUnitDecl (pub Vec<Decl>);
@@ -35,7 +38,9 @@ pub enum MemorySpaceSpecifier {
 pub enum Statement{
     AssignStatement(AssignStatement),
     CompoundStatement(CompoundStatement),
-    IfStatement(IfStatement)
+    DeclarationStatement(DeclarationStatement),
+    IfStatement(IfStatement),
+    ReturnStatement
 }
 
 pub struct AssignStatement {
@@ -44,6 +49,12 @@ pub struct AssignStatement {
 }
 
 pub struct CompoundStatement(pub Vec<Statement>);
+
+pub struct DeclarationStatement {
+    pub(crate) type_: Type,
+    pub(crate) name: String,
+    pub(crate) initializer : Option<Expression>
+}
 
 pub struct IfStatement {
     pub(crate) cond: Expression,
@@ -54,7 +65,23 @@ pub struct IfStatement {
 pub enum Expression {
     CUDABuiltin(CUDABuiltin),
     IntegerLiteral(i64),
+    UnsignedIntegerLiteral(u32),
 
+    FloatLiteral(f64),
+    VariableRef(String),
+
+    Add {
+        left: Box<Expression>,
+        right: Box<Expression>
+    },
+    Subtract {
+        left: Box<Expression>,
+        right: Box<Expression>
+    },
+    Multiply {
+        left: Box<Expression>,
+        right: Box<Expression>
+    },
     Comparison {
         operator: ComparisonOperator,
         left: Box<Expression>,
@@ -67,6 +94,7 @@ pub enum ComparisonOperator {
 }
 
 pub enum CUDABuiltin {
+    BlockIdx(Dimension),
     ThreadIdx(Dimension)
 }
 

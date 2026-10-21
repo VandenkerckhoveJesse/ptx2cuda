@@ -9,6 +9,9 @@ pub type Label = String;
 #[derive(Debug, PartialEq)]
 pub enum Type {U32, S32}
 
+#[derive(Debug, PartialEq)]
+pub enum Mode {Lo, Wide, Hi}
+
 // Kernel In Vec<Block> blocks are represented in order, first is entry. HashMap<Label, usize> links label to index of block.
 pub struct Kernel(pub Vec<Block>, pub HashMap<Label, usize>);
 
@@ -24,6 +27,9 @@ pub struct Guard(pub bool, pub Register);
 // Instruction
 #[derive(Debug, PartialEq)]
 pub enum Instruction {
+    Add(Type, Register, Operand, Operand),
+    Sub(Type, Register, Operand, Operand),
+    Mul(Mode, Type, Register, Operand, Operand),
     Bra(Label),
     Mov(Type, Register, Operand),
     Setp(Comparison, Type, Register, Operand, Operand),
@@ -66,6 +72,7 @@ pub enum Register {
 }
 #[derive(Debug, PartialEq)]
 pub enum SpecialReg {
+    Ctaid(Dim),
     Tid(Dim)
 }
 #[derive(Debug, PartialEq)]
