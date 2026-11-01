@@ -95,7 +95,7 @@ impl CompoundStatement {
 impl IfStatement {
     fn to_tokens(&self) -> c::Tokens {
         quote!(
-            if ($(self.cond.to_tokens())) $(self.then.to_tokens())
+            if $(self.cond.to_tokens()) $(self.then.to_tokens())
             $(if let Some(else_branch) = &self._else {
                 else $(else_branch.to_tokens())
             }))
@@ -104,7 +104,7 @@ impl IfStatement {
 
 impl DeclarationStatement {
     fn to_tokens(&self) -> c::Tokens {
-        quote!($(self.type_.to_str()) $(&self.name) $(if let Some(init) = &self.initializer { = $(init.to_tokens())});)
+        quote!($(self.type_.to_str()) $(&self.name);)
     }
 }
 
@@ -233,7 +233,6 @@ mod tests {
                     Statement::DeclarationStatement(DeclarationStatement{
                         type_: Type::UnsignedInt,
                         name: "r1".to_string(),
-                        initializer: None
                     }),
                     Statement::AssignStatement(AssignStatement{
                         name: "r1".to_string(),
@@ -280,7 +279,6 @@ mod tests {
                     Statement::DeclarationStatement(DeclarationStatement{
                         type_: Type::Bool,
                         name: "p1".to_string(),
-                        initializer: None
                     }),
                     Statement::AssignStatement(AssignStatement{
                         name: "p1".to_string(),
@@ -333,17 +331,26 @@ mod tests {
                     Statement::DeclarationStatement(DeclarationStatement{
                         type_: Type::UnsignedInt,
                         name: "sum".to_string(),
-                        initializer: Some(Expression::Add {left: Box::from(Expression::CUDABuiltin(ThreadIdx(Dimension::X))), right: Box::from(Expression::CUDABuiltin(ThreadIdx(Dimension::Y)))}),
+                    }),
+                    Statement::AssignStatement(AssignStatement{
+                        name: "sum".to_string(),
+                        value: Expression::Add {left: Box::from(Expression::CUDABuiltin(ThreadIdx(Dimension::X))), right: Box::from(Expression::CUDABuiltin(ThreadIdx(Dimension::Y)))},
                     }),
                     Statement::DeclarationStatement(DeclarationStatement{
                         type_: Type::UnsignedInt,
                         name: "difference".to_string(),
-                        initializer: Some(Expression::Subtract {left: Box::from(Expression::VariableRef("sum".into())), right: Box::from(Expression::CUDABuiltin(ThreadIdx(Dimension::Z)))}),
+                    }),
+                    Statement::AssignStatement(AssignStatement{
+                        name: "difference".to_string(),
+                        value: Expression::Subtract {left: Box::from(Expression::VariableRef("sum".into())), right: Box::from(Expression::CUDABuiltin(ThreadIdx(Dimension::Z)))},
                     }),
                     Statement::DeclarationStatement(DeclarationStatement{
                         type_: Type::UnsignedInt,
                         name: "product".to_string(),
-                        initializer: Some(Expression::Multiply {left: Box::from(Expression::VariableRef("difference".into())), right: Box::from(Expression::UnsignedIntegerLiteral(3))}),
+                    }),
+                    Statement::AssignStatement(AssignStatement{
+                        name: "product".to_string(),
+                        value: Expression::Multiply {left: Box::from(Expression::VariableRef("difference".into())), right: Box::from(Expression::UnsignedIntegerLiteral(3))},
                     }),
                     Statement::AssignStatement(AssignStatement{
                         name: "g".to_string(),
@@ -360,9 +367,12 @@ mod tests {
         let expected = concat!(
         "__device__ unsigned int g;\n",
         "__global__ void math() {\n",
-        "    unsigned int sum = threadIdx.x + threadIdx.y;\n",
-        "    unsigned int difference = sum - threadIdx.z;\n",
-        "    unsigned int product = difference * 3u;\n",
+        "    unsigned int sum;\n",
+        "    sum = threadIdx.x + threadIdx.y;\n",
+        "    unsigned int difference;\n",
+        "    difference = sum - threadIdx.z;\n",
+        "    unsigned int product;\n",
+        "    product = difference * 3u;\n",
         "    g = product;\n",
         "}",
         );

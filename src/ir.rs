@@ -6,19 +6,27 @@ type Nat = usize;
 pub type Label = String;
 
 // Shared
-#[derive(Debug, PartialEq)]
-pub enum Type {U32, S32}
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Type {B32, U32, S32, Pred}
 
 #[derive(Debug, PartialEq)]
 pub enum Mode {Lo, Wide, Hi}
 
 // Kernel In Vec<Block> blocks are represented in order, first is entry. HashMap<Label, usize> links label to index of block.
-pub struct Kernel(pub Vec<Block>, pub HashMap<Label, usize>);
+pub struct Kernel(pub String, pub Vec<Block>, pub HashMap<Label, usize>);
 
 pub struct Block (pub Vec<Statement>);
 
 #[derive(Debug, PartialEq)]
-pub struct  Statement (pub Option<Guard>, pub Instruction);
+pub enum Statement {
+    InstructionStatement(Option<Guard>, Instruction),
+    DirectiveStatement(Directive)
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Directive {
+    Reg(Type, String)
+}
 
 // Predicate
 #[derive(Debug, PartialEq)]
@@ -65,9 +73,8 @@ pub struct Address(pub String);
 
 // Register
 #[derive(Debug, PartialEq)]
-pub enum Register {
-    Normal(String),         // %r1  -> Normal("r", 1)
-    Predicate(String),      // %p1  -> Predicate("p", 1)
+pub enum Register { // todo review this, because things like add apparently cannot have special register, so only some ...
+    Named(String),
     Special(SpecialReg),  // %tid.x -> Special(Tid, X)
 }
 #[derive(Debug, PartialEq)]
@@ -77,27 +84,3 @@ pub enum SpecialReg {
 }
 #[derive(Debug, PartialEq)]
 pub enum Dim { X, Y, Z }
-
-
-
-
-
-/*
-type Name = String;
-type Nat = usize;
-
-enum Register {
-    Predicate(Name, Nat),
-    Normal(Name, Nat),
-    Special(),
-}
-
-struct Statement(Option<Predicate>, Instruction);
-
-enum Instruction {Mov(),}
-
-enum Predicate {P()}
-
-fn main() {
-    let s = Statement(Some(P()),Mov() )
-}*/
