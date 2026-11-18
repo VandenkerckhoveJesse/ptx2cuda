@@ -47,7 +47,11 @@ pub fn decompile(kernel: Kernel) -> Result<TranslationUnitDecl, String> {
                                 value: convert_operand(operand)?,
                             })),
                         Instruction::Setp(_, _, _, _, _) => {}
-                        Instruction::St(_, _, _, _) => {}
+                        Instruction::St(state_space, _type, addr, op) => statements.push(
+                            Statement::AssignStatement(AssignStatement{
+                                name: addr.0,
+                                value: convert_operand(op)?
+                            })),
                         Instruction::Ret => statements.push(Statement::ReturnStatement)
                     }
                 }
@@ -99,9 +103,9 @@ pub fn convert_operand(operand: Operand) -> Result<Expression, String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::ir::{Block, Dim, Directive, Instruction, Kernel, Operand, Register, SpecialReg, Statement as PtxStatement, Type as PtxType};
+    use crate::ir::{Address, Block, Dim, Directive, Immediate, Instruction, Kernel, Operand, Register, SpecialReg, StateSpace, Statement as PtxStatement, Type as PtxType};
     use std::collections::HashMap;
-    use crate::cuda::{AssignStatement, CUDABuiltin, CompoundStatement, Decl, DeclarationStatement, Dimension, Expression, FunctionDecl, Statement, TranslationUnitDecl, Type};
+    use crate::cuda::{AssignStatement, CUDABuiltin, CompoundStatement, Decl, DeclarationStatement, Dimension, Expression, FunctionDecl, MemorySpaceSpecifier, Statement, TranslationUnitDecl, Type, VarDecl};
     use crate::cuda::ExecutionSpaceSpecifier::GlobalSpecifier;
     use crate::cuda::Statement::ReturnStatement;
     use super::decompile;
@@ -169,6 +173,7 @@ mod tests {
         let from_kernel = Kernel(
             "_Z3addv".into(),
             vec![Block(vec![
+                PtxStatement::DirectiveStatement(Directive::Reg(PtxType::B32, "r0".into())),
                 PtxStatement::DirectiveStatement(Directive::Reg(PtxType::B32, "r1".into())),
                 PtxStatement::DirectiveStatement(Directive::Reg(PtxType::B32, "r2".into())),
                 PtxStatement::DirectiveStatement(Directive::Reg(PtxType::B32, "r3".into())),
@@ -217,5 +222,60 @@ mod tests {
         let decompiled = decompile(from_kernel).expect("failed to decompile");
 
         assert_eq!(to_program, decompiled)
+    }
+
+    #[test]
+    fn decompile_global() {
+        let from_kernel = Kernel(
+            "_Z6globalv".into(),
+            vec![Block(vec![
+                PtxStatement::DirectiveStatement(Directive::Reg(PtxType::B32, "r1".into())),
+                PtxStatement::InstructionStatement(None, Instruction::Mov(PtxType::U32, Register::Named("r1".into()), Operand::Immediate(Immediate::Int(1)))),
+                PtxStatement::InstructionStatement(None, Instruction::St(StateSpace::Global, PtxType::U32, Address("[g]".into()), Operand::Register(Register::Named("r1".into())))),
+                PtxStatement::InstructionStatement(None, Instruction::Ret)
+            ])],
+            HashMap::new()
+        );
+        let to_program = TranslationUnitDecl(vec![
+            Decl::VarDecl(VarDecl{
+                name: "g".to_string(),
+                val_type: Type::Int,
+                space: MemorySpaceSpecifier::DeviceSpecifier,
+            }),
+            Decl::FunctionDecl(FunctionDecl{
+                name: "global".to_string(),
+                return_type: Type::Void,
+                space: GlobalSpecifier,
+                statement: Statement::CompoundStatement(CompoundStatement(vec![
+                    Statement::DeclarationStatement(DeclarationStatement{
+                        type_: Type::Int,
+                        name: "r1".to_string(),
+                    }),
+                    Statement::AssignStatement(AssignStatement{
+                        name: "r1".to_string(),
+                        value: Expression::IntegerLiteral(1),
+                    }),
+                    Statement::AssignStatement(AssignStatement{
+                        name: "g".to_string(),
+                        value: Expression::VariableRef("g".into()),
+                    }),
+                    ReturnStatement
+                ]))
+            })
+        ]);
+
+        let decompiled = decompile(from_kernel).expect("failed to decompile");
+
+        assert_eq!(to_program, decompiled)
+    }
+
+    #[test]
+    fn decompile_predicate() {
+        let source = include_str!("../tests/cuda/predicate/predicate.ptx");
+        let module = ptx_syntax::parse_ptx(source).expect("predicate.ptx should parse");
+        let kernel = crate::lift::lift(module).expect("lifting failed");
+        let decompiled = decompile(kernel).expect("failed to decompile");
+
+        println!("{decompiled:#?}");
     }
 }
