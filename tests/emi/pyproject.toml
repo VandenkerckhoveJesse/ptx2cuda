@@ -1,0 +1,8 @@
+[project]
+name = "ptx2cuda-emi"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.5",
+    "pycuda>=2026.1",
+]
