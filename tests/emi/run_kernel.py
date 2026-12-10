@@ -17,6 +17,7 @@ def run_kernel(path):
         arch="sm_86",
         no_extern_c=True,
         include_dirs=[str(include_dir)],
+        options=["--diag-suppress=940,68,177"],
     )
 
     kernel = mod.get_function("entry")
