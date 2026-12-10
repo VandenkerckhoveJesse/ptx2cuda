@@ -9,17 +9,13 @@ use std::{env, fs};
 // use ptx_parser::parse_ptx;
 
 fn main() -> Result<(), Box<dyn std::error::Error>>  {
-    let path = env::args()
-        .nth(1)
-        .ok_or("usage: ptx2cuda <file.ptx>")?;
-
-    let input_path = std::path::PathBuf::from(path);
+    let mut args = env::args().skip(1);
+    let usage = "usage: ptx2cuda <input.ptx> <output.cu>";
+    let input_path = std::path::PathBuf::from(args.next().ok_or(usage)?);
+    let output_path = std::path::PathBuf::from(args.next().ok_or(usage)?);
 
     let source = fs::read_to_string(&input_path).map_err(|e| format!("could not read file: {}", e))?;
     // let module = parse_ptx(&source).map_err(|e| format!("could not parse: {}", e))?;
-
-    let mut output_path = input_path.clone();
-    output_path.set_extension("cu");
 
     fs::write(&output_path, "something")?;
 

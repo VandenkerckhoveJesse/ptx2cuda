@@ -6,18 +6,18 @@ import pycuda.driver as cuda
 import numpy as np
 from pycuda.compiler import SourceModule
 
+INCLUDE_DIR = Path(__file__).resolve().parent / "include"
 
 def run_kernel(path):
     """Compile and execute a one-thread CUDAsmith --tiny EMI kernel."""
     source = Path(path).read_text()
-    include_dir = Path(__file__).resolve().parent / "include"
 
     mod = SourceModule(
         source,
         arch="sm_86",
         no_extern_c=True,
-        include_dirs=[str(include_dir)],
-        options=["--diag-suppress=940,68,177"],
+        include_dirs=[str(INCLUDE_DIR)],
+        options=["--diag-suppress=940,68,177,69"],
     )
 
     kernel = mod.get_function("entry")
