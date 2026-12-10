@@ -18,7 +18,6 @@ use ptx_syntax::r#type::instruction::sub::section_0::Type as SubtType;
 use ptx_syntax::r#type::{AddressBase, AddressOperand, DataType, FunctionStatement, GeneralOperand, Immediate as PtxImmediate, Instruction as PtxInstruction, Module, ModuleDirective, Operand as PtxOperand, Predicate as PtxPredicate, RegisterDirective, RegisterTarget, StatementDirective};
 use std::collections::HashMap;
 use std::iter::Peekable;
-use std::os::macos::raw::stat;
 use std::vec::IntoIter;
 
 pub fn lift(ast: Module) -> Result<Kernel, String> {
