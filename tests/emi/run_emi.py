@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from pycuda.driver import CompileError
 
 from run_kernel import INCLUDE_DIR, run_kernel
 
@@ -65,10 +66,7 @@ def run_emi(iterations: int):
 
             # extra check validating no bug exists in nvcc
             if original_result != variant_result:
-                raise AssertionError(
-                    f"bug in compiler: EMI output mismatch for seed {seed} on non decompiled program: "
-                    f"original={original_result}, variant={variant_result}"
-                )
+                raise SystemExit(f"baseline mismatch for seed {seed}: original={original_result}, variant={variant_result}")
 
             # compile variant to PTX
             compiled_variant_path = Path(tmp) / "compiled_variant.ptx"
@@ -86,7 +84,7 @@ def run_emi(iterations: int):
             )
             if compile.returncode != 0:
                 print(compile.stderr)
-                raise AssertionError(f"compiling to ptx failed for seed {seed}")
+                raise SystemExit(f"compiling to ptx failed for seed {seed}")
 
             # decompile compiled variant to CUDA
             decompiled_variant_path = Path(tmp) / "decompiled_variant.cu"
@@ -97,20 +95,24 @@ def run_emi(iterations: int):
             )
             if decompile.returncode != 0:
                 print(decompile.stderr)
-                raise AssertionError(f"decompiler failed for seed {seed}")
+                raise SystemExit(f"decompiler failed for seed {seed}")
 
             # run decompiled variant, must match the variant it came from
-            decompiled_result = run_kernel(decompiled_variant_path)
+            try:
+                decompiled_result = run_kernel(decompiled_variant_path)
+            except CompileError as e:
+                print(e.stderr)
+                print("--- decompiled source ---")
+                print(decompiled_variant_path.read_text())
+                raise SystemExit(f"decompiled CUDA does not compile for seed {seed}")
+
             print(
                 f"original={original_result}, variant={variant_result}, "
                 f"decompiled={decompiled_result}",
                 flush=True,
             )
             if decompiled_result != variant_result:
-                raise AssertionError(
-                    f"decompiler mismatch for seed {seed}: "
-                    f"variant={variant_result}, decompiled={decompiled_result}"
-                )
+                raise SystemExit(f"decompiler mismatch for seed {seed}: variant={variant_result}, decompiled={decompiled_result}")
 
 
 
