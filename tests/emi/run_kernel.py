@@ -1,33 +1,33 @@
-import json
 import sys
-import re
 from pathlib import Path
-import pycuda.autoinit
+
+import pycuda.autoinit  # Initializes the CUDA context used by this runner.
 import pycuda.driver as cuda
 import numpy as np
 from pycuda.compiler import SourceModule
-import subprocess
+
 
 def run_kernel(path):
-    # Read test case and metadata
+    """Compile and execute a one-thread CUDAsmith --tiny EMI kernel."""
     source = Path(path).read_text()
-    match = re.search("//({.*})", source)
-    if match is None:
-        raise ValueError("Missing metadata for test case")
-    meta = json.loads(match.group(1))
+    include_dir = Path(__file__).resolve().parent / "include"
 
-    # Execute kernel
     mod = SourceModule(
         source,
         arch="sm_86",
-        options=["-lineinfo"],
-        keep=True,
+        no_extern_c=True,
+        include_dirs=[str(include_dir)],
     )
-    kernel = mod.get_function(meta["kernel"])
-    result = np.zeros(1, dtype=np.uint32)
+
+    kernel = mod.get_function("entry")
+
+    result = np.zeros(1, dtype=np.int64)
+    # Equal elements keep CUDAsmith's strict '<' EMI guards false.
+    emi_input = np.zeros(1024, dtype=np.int32)
+
     kernel(
-        np.uint32(meta["input"]),
         cuda.Out(result),
+        cuda.In(emi_input),
         grid=(1, 1, 1),
         block=(1, 1, 1),
     )
@@ -36,4 +36,6 @@ def run_kernel(path):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python3 run_kernel.py CASE.cu")
     print(run_kernel(sys.argv[1]))
